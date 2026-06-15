@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>ManaWealth</title>
+<meta name="description" content="ManaWealth — luxury money management and portfolio tracker. Monitor wallets, track income and expenses, manage investments, and stay on top of your monthly budget." />
+<!-- PWA / installable app -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#0a0a0c" />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="ManaWealth" />
+<style>
+  :root{
+    --bg:#0a0a0c; --panel:#121215; --panel-2:#17171c; --line:#26262e;
+    --gold:#c8a45c; --gold-2:#e2c27e; --gold-soft:rgba(200,164,92,.12);
+    --txt:#ece9e2; --muted:#8a8a93; --green:#5fbf86; --red:#e0726b;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer}
+  input,select{font-family:inherit}
+  a{color:inherit;text-decoration:none}
+  .serif{font-family:var(--serif)}
+  .gold{color:var(--gold)}
+  .muted{color:var(--muted)}
+  .hidden{display:none!important}
+
+  /* ---------- SPLASH ---------- */
+  #splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(900px 500px at 50% 38%,rgba(200,164,92,.10),transparent),var(--bg);
+    transition:opacity .6s ease;}
+  #splash.hide{opacity:0;pointer-events:none}
+  .splash-inner{display:flex;flex-direction:column;align-items:center;gap:14px;
+    animation:splashIn 1s cubic-bezier(.2,.7,.2,1) both}
+  .splash-icon{width:128px;height:128px;border-radius:30px;
+    box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(200,164,92,.18);
+    animation:crestGlow 2.2s ease-in-out infinite}
+  .splash-name{font-size:34px;letter-spacing:1px;color:var(--txt);font-weight:500;margin-top:6px}
+  .splash-tag{font-size:11px;letter-spacing:5px;color:var(--muted)}
+  @keyframes splashIn{0%{opacity:0;transform:translateY(14px) scale(.94)}100%{opacity:1;transform:none}}
+  @keyframes crestGlow{0%,100%{box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(200,164,92,.18)}
+    50%{box-shadow:0 24px 80px rgba(0,0,0,.6),0 0 28px rgba(200,164,92,.35),0 0 0 1px rgba(200,164,92,.4)}}
+
+  /* ---------- AUTH ---------- */
+  #authScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(1200px 600px at 50% -10%,rgba(200,164,92,.10),transparent),var(--bg);z-index:50;padding:24px}
+  .auth-card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);
+    border-radius:18px;padding:38px 32px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .brandmark{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:26px}
+  .brandmark .crest{width:46px;height:46px;border:1px solid var(--gold);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;color:var(--gold);font-family:var(--serif);font-size:22px}
+  .brandmark h1{font-family:var(--serif);font-size:26px;letter-spacing:.5px;margin:6px 0 0;font-weight:500}
+  .brandmark .tag{font-size:11px;letter-spacing:3px;color:var(--muted);text-transform:uppercase}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+  .field input{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+    color:var(--txt);padding:12px 14px;font-size:15px;outline:none;transition:border .15s}
+  .field input:focus{border-color:var(--gold)}
+  .btn-primary{width:100%;background:linear-gradient(180deg,var(--gold-2),var(--gold));color:#1a1407;border:none;
+    padding:13px;border-radius:10px;font-weight:700;letter-spacing:.5px;font-size:14px;margin-top:6px}
+  .btn-primary:hover{filter:brightness(1.05)}
+  .auth-switch{text-align:center;margin-top:18px;font-size:13px;color:var(--muted)}
+  .auth-switch button{background:none;border:none;color:var(--gold);font-size:13px;padding:0}
+  .auth-err{color:var(--red);font-size:13px;text-align:center;min-height:18px;margin-top:10px}
+  .auth-foot{text-align:center;margin-top:22px;font-size:10px;letter-spacing:2px;color:#55555c}
+
+  /* ---------- APP ---------- */
+  #app{display:flex;min-height:100vh}
+  /* sidebar */
+  .sidebar{width:248px;flex:0 0 248px;background:var(--panel);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;padding:22px 16px;position:sticky;top:0;height:100vh}
+  .side-brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .side-brand .crest{width:34px;height:34px;border:1px solid var(--gold);border-radius:50%;display:flex;
+    align-items:center;justify-content:center;color:var(--gold);font-family:var(--serif);font-size:16px}
+  .side-brand .name{font-family:var(--serif);font-size:19px;letter-spacing:.5px}
+  .acct-box{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:18px}
+  .acct-box .lbl{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  .acct-box select{width:100%;background:transparent;border:none;color:var(--txt);font-size:14px;outline:none}
+  nav{display:flex;flex-direction:column;gap:4px;flex:1}
+  nav a{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:10px;color:var(--muted);
+    font-size:14px;letter-spacing:.3px;transition:.15s}
+  nav a .ic{width:18px;text-align:center;font-size:15px}
+  nav a:hover{background:var(--panel-2);color:var(--txt)}
+  nav a.active{background:var(--gold-soft);color:var(--gold-2)}
+  .side-foot{display:flex;flex-direction:column;gap:12px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+  .secured{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:2px;color:#55555c}
+  .secured .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  .logout{background:none;border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:9px;font-size:12px;letter-spacing:1px}
+  .logout:hover{border-color:var(--gold);color:var(--gold)}
+
+  /* main */
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 32px;border-bottom:1px solid var(--line)}
+  .topbar h2{font-family:var(--serif);font-weight:500;font-size:25px;margin:0}
+  .topbar .sub{font-size:12px;color:var(--muted);margin-top:3px;letter-spacing:.3px}
+  .rate-chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;
+    padding:7px 12px;font-size:12.5px;color:var(--txt);cursor:pointer;transition:.15s;user-select:none}
+  .rate-chip:hover{border-color:var(--gold);color:var(--gold-2)}
+  .rate-chip .rate-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  .rate-chip.stale .rate-dot{background:var(--muted);box-shadow:none}
+  .rate-spin{display:inline-block;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .set-row:last-child{border-bottom:none}
+  .set-row .sk{font-size:14px}
+  .set-row .sk .muted{font-size:12px;display:block;margin-top:3px}
+  .ok-msg{color:var(--green);font-size:13px;margin-top:10px;min-height:18px}
+  .err-msg{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
+  @media(max-width:560px){.rate-chip{display:none}}
+  .cur-toggle{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .cur-toggle button{background:transparent;border:none;color:var(--muted);padding:8px 15px;font-size:13px;font-weight:600}
+  .cur-toggle button.on{background:var(--gold-soft);color:var(--gold-2)}
+  .content{padding:28px 32px;max-width:1180px;width:100%}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .card .k{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+  .card .v{font-family:var(--serif);font-size:30px;margin-top:10px;letter-spacing:.5px}
+  .card .d{font-size:12px;margin-top:6px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:22px}
+  .panel h3{font-family:var(--serif);font-weight:500;font-size:18px;margin:0 0 4px}
+  .panel .ph-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .btn-gold{background:linear-gradient(180deg,var(--gold-2),var(--gold));color:#1a1407;border:none;
+    padding:10px 16px;border-radius:9px;font-weight:700;font-size:13px;letter-spacing:.4px}
+  .btn-gold:hover{filter:brightness(1.05)}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--muted);padding:7px 12px;border-radius:8px;font-size:12px}
+  .btn-ghost:hover{border-color:var(--gold);color:var(--gold)}
+
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);
+    padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600}
+  td{padding:13px 12px;border-bottom:1px solid var(--line);font-size:14px}
+  tr:last-child td{border-bottom:none}
+  .pill{font-size:11px;padding:3px 9px;border-radius:20px;letter-spacing:.5px}
+  .pill.in{background:rgba(95,191,134,.14);color:var(--green)}
+  .pill.out{background:rgba(224,114,107,.14);color:var(--red)}
+  .pill.fix{background:var(--gold-soft);color:var(--gold-2);font-size:10px}
+  .fixrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .fixrow:last-child{border-bottom:none}
+  .fixrow .fi{font-size:14px}
+  .fixrow .fi .muted{font-size:12px;display:block;margin-top:3px}
+  .fixrow.paused{opacity:.55}
+  .row-act{background:none;border:none;color:var(--muted);font-size:13px;padding:4px 7px;border-radius:6px}
+  .row-act:hover{color:var(--red);background:var(--panel-2)}
+  .empty{text-align:center;color:var(--muted);padding:42px 10px;font-size:14px}
+  .empty .big{font-family:var(--serif);font-size:19px;color:var(--txt);margin-bottom:6px}
+
+  .wallet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .wallet{background:linear-gradient(135deg,var(--panel-2),var(--panel));border:1px solid var(--line);
+    border-radius:16px;padding:20px;position:relative;overflow:hidden}
+  .wallet::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;
+    background:radial-gradient(circle,var(--gold-soft),transparent 70%);pointer-events:none;z-index:0}
+  .wallet > *{position:relative;z-index:1}
+  .wallet .wt{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+  .wallet .wn{font-family:var(--serif);font-size:20px;margin:7px 0 14px}
+  .wallet .wb{font-family:var(--serif);font-size:26px}
+  .wallet .wc{font-size:11px;color:var(--muted);margin-top:4px;letter-spacing:1px}
+  .wallet .wacts{position:absolute;top:12px;right:12px;display:flex;gap:2px;z-index:2}
+  .wallet .wacts .row-act:hover{color:var(--gold);background:var(--panel-2)}
+  .wallet .wacts .row-act.del:hover{color:var(--red)}
+
+  /* progress */
+  .bud{margin-bottom:16px}
+  .bud .bud-top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px}
+  .bar{height:9px;background:var(--panel-2);border-radius:6px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-2));border-radius:6px}
+  .bar.over > i{background:linear-gradient(90deg,#a8453f,var(--red))}
+  .bar.save > i{background:linear-gradient(90deg,#3f8a5c,var(--green))}
+
+  /* calendar */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cal-dow{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);text-align:center;padding:4px}
+  .cal-cell{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;min-height:78px;padding:7px;font-size:12px}
+  .cal-cell.blank{background:transparent;border:none}
+  .cal-cell .dn{color:var(--muted);font-size:12px}
+  .cal-cell.today{border-color:var(--gold)}
+  .cal-cell.today .dn{color:var(--gold)}
+  .cal-amt{font-size:11px;margin-top:5px;line-height:1.5}
+  .cal-amt .ci{color:var(--green)}
+  .cal-amt .co{color:var(--red)}
+
+  /* charts */
+  .chart-wrap{display:flex;gap:22px;flex-wrap:wrap}
+  .chart-box{flex:1;min-width:280px}
+  .legend{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+  .legend .li{display:flex;align-items:center;gap:9px;font-size:13px}
+  .legend .sw{width:11px;height:11px;border-radius:3px}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:10px}
+  .bars .bcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .bars .bcol .stk{width:60%;border-radius:5px 5px 0 0;min-height:2px}
+  .bars .bcol .bl{font-size:10px;color:var(--muted)}
+
+  /* modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);display:flex;
+    align-items:center;justify-content:center;z-index:40;padding:20px}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;width:100%;max-width:440px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .modal h3{font-family:var(--serif);font-weight:500;font-size:22px;margin:0 0 20px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .modal .field input,.modal .field select{width:100%;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:10px;color:var(--txt);padding:11px 13px;font-size:14px;outline:none}
+  .modal .field input:focus,.modal .field select:focus{border-color:var(--gold)}
+  .opt{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid var(--line);
+    border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:14px;background:var(--panel-2)}
+  .opt input{margin-top:2px;accent-color:var(--gold)}
+  .opt:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
+  .amt-wrap{position:relative;display:flex;align-items:center}
+  .amt-wrap input{flex:1;padding-right:78px!important}
+  .amt-cur{position:absolute;right:5px;display:flex;gap:2px}
+  .amt-cur button{width:32px;height:30px;border:1px solid var(--line);background:var(--panel);color:var(--muted);
+    border-radius:7px;font-size:14px;font-weight:700;padding:0}
+  .amt-cur button.on{background:var(--gold-soft);color:var(--gold-2);border-color:var(--gold)}
+  .modal-act{display:flex;gap:10px;margin-top:24px}
+  .modal-act .btn-gold{flex:1;text-align:center}
+  .modal-act .btn-ghost{padding:10px 16px}
+
+  @media(max-width:820px){
+    .sidebar{position:fixed;left:0;top:0;transform:translateX(-100%);transition:.25s;z-index:30;box-shadow:0 0 60px rgba(0,0,0,.6)}
+    .sidebar.open{transform:none}
+    .content{padding:20px 16px}
+    .topbar{padding:14px 16px}
+    .menu-btn{display:inline-flex!important}
+    .topbar h2{font-size:21px}
+    /* dim backdrop when menu open */
+    .sidebar.open::before{content:"";position:fixed;inset:0 0 0 248px;background:rgba(0,0,0,.5)}
+  }
+  @media(max-width:560px){
+    .content{padding:16px 12px}
+    .cards{grid-template-columns:1fr 1fr;gap:12px}
+    .card{padding:15px}
+    .card .v{font-size:23px}
+    .grid2{grid-template-columns:1fr}
+    .panel{padding:16px}
+    /* horizontal-scroll wide tables */
+    table{display:block;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+    th,td{padding:11px 9px}
+    /* prevent iOS zoom-on-focus by keeping inputs >=16px */
+    input,select,.modal .field input,.modal .field select{font-size:16px}
+    .modal{padding:22px 18px}
+    .cal-cell{min-height:62px;padding:5px}
+    .cal-cell .dn{font-size:11px}
+    .cal-amt{font-size:9.5px}
+    .cur-toggle button{padding:8px 12px}
+    .set-row{flex-direction:column;align-items:flex-start}
+  }
+  .menu-btn{display:none;background:none;border:1px solid var(--line);color:var(--gold);border-radius:8px;
+    width:38px;height:38px;align-items:center;justify-content:center;font-size:18px}
+</style>
+</head>
+<body>
+
+<!-- ===================== SPLASH ===================== -->
+<div id="splash">
+  <div class="splash-inner">
+    <svg class="splash-icon" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+      <rect width="512" height="512" rx="112" fill="#0a0a0c"/>
+      <circle cx="256" cy="256" r="150" fill="none" stroke="#c8a45c" stroke-width="10"/>
+      <text x="256" y="330" text-anchor="middle" font-family="Palatino, Georgia, serif" font-size="200" fill="#c8a45c">M</text>
+    </svg>
+    <div class="splash-name serif">ManaWealth</div>
+    <div class="splash-tag">PRIVATE WEALTH</div>
+  </div>
+</div>
+
+<!-- ===================== AUTH ===================== -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="brandmark">
+      <div class="crest serif">M</div>
+      <h1>ManaWealth</h1>
+      <div class="tag">Private Wealth</div>
+    </div>
+    <div id="authBody"></div>
+    <div class="auth-err" id="authErr"></div>
+    <div class="auth-foot">SECURED · V.1.0 · STORED ON THIS DEVICE</div>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="app" class="hidden">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand">
+      <div class="crest serif">M</div>
+      <div class="name">ManaWealth</div>
+    </div>
+    <div class="acct-box">
+      <div class="lbl">Active Account</div>
+      <select id="activeAcct"></select>
+    </div>
+    <nav id="nav">
+      <a data-route="dashboard"><span class="ic">◆</span> Dashboard</a>
+      <a data-route="transactions"><span class="ic">⇄</span> Transactions</a>
+      <a data-route="portfolio"><span class="ic">▲</span> Portfolio</a>
+      <a data-route="budget"><span class="ic">◷</span> Budget</a>
+      <a data-route="calendar"><span class="ic">▦</span> Calendar</a>
+      <a data-route="wallets"><span class="ic">❖</span> Wallets</a>
+      <a data-route="settings"><span class="ic">⚙</span> Settings</a>
+    </nav>
+    <div class="side-foot">
+      <div class="secured"><span class="dot"></span> SECURED · V.1.0</div>
+      <button class="logout" id="logoutBtn">Lock &amp; Log Out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:14px">
+        <button class="menu-btn" id="menuBtn">☰</button>
+        <div>
+          <h2 id="pageTitle">Dashboard</h2>
+          <div class="sub" id="pageSub">Your wealth at a glance</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px">
+        <div class="rate-chip" id="rateChip" title="Refresh live USD/THB rate">
+          <span class="rate-dot"></span><span id="rateText">1 USD = ฿—</span>
+          <span id="rateSpin" class="rate-spin hidden">⟳</span>
+        </div>
+        <div class="cur-toggle" id="curToggle">
+          <button data-cur="USD" class="on">USD</button>
+          <button data-cur="THB">THB</button>
+        </div>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+/* =========================================================
+   ManaWealth — single-file local app
+   Data + auth stored in this browser via localStorage.
+   ========================================================= */
+const LS_USERS = "mw_users";
+let CURRENT = null;           // current username
+let DB = null;                // current user's data
+let DISPLAY_CUR = "USD";
+let ROUTE = "dashboard";
+let calRef = new Date();      // calendar reference month
+
+/* ---------- helpers ---------- */
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RATE = ()=> (DB?.settings?.rate)||36;   // THB per 1 USD
+
+async function sha(text){
+  try{
+    if(window.crypto && crypto.subtle){
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    }
+  }catch(e){/* fall through to local hash */}
+  // Fallback hash (used when crypto.subtle is unavailable, e.g. some file:// contexts)
+  let h1=0xdeadbeef, h2=0x41c6ce57;
+  for(let i=0;i<text.length;i++){
+    const ch=text.charCodeAt(i);
+    h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677);
+  }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return "fb"+(h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0");
+}
+function getUsers(){ try{return JSON.parse(localStorage.getItem(LS_USERS))||{}}catch{return{}} }
+function saveUsers(u){ localStorage.setItem(LS_USERS, JSON.stringify(u)); }
+
+/* convert any amount(currency) -> display currency */
+function conv(amount, fromCur){
+  const r = RATE();
+  let usd = fromCur==="THB" ? amount/r : amount;
+  return DISPLAY_CUR==="THB" ? usd*r : usd;
+}
+function fmt(amount, fromCur="USD"){
+  const v = conv(amount, fromCur);
+  const sym = DISPLAY_CUR==="THB" ? "฿" : "$";
+  return sym + v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtNoConv(v){
+  const sym = DISPLAY_CUR==="THB" ? "฿" : "$";
+  return sym + v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+/* ---------- data layer ---------- */
+function blankDB(){
+  return { wallets:[], transactions:[], holdings:[], budgets:[], recurring:[],
+    allocations:[{id:uid(),name:"Saving",pct:20,kind:"saving"},{id:uid(),name:"Spending",pct:80,kind:"spending"}],
+    settings:{rate:36,rateLive:false,rateUpdated:null,plannedIncome:0,plannedCur:"USD"}, activeWallet:"all" };
+}
+function loadDB(){
+  const users = getUsers();
+  DB = users[CURRENT]?.data || blankDB();
+  if(!DB.settings) DB.settings={rate:36};
+  if(!DB.activeWallet) DB.activeWallet="all";
+  if(!DB.recurring) DB.recurring=[];
+  if(!DB.allocations) DB.allocations=[{id:uid(),name:"Saving",pct:20,kind:"saving"},{id:uid(),name:"Spending",pct:80,kind:"spending"}];
+  if(DB.settings.plannedIncome===undefined){ DB.settings.plannedIncome=0; DB.settings.plannedCur="USD"; }
+}
+function persist(){
+  const users = getUsers();
+  if(users[CURRENT]){ users[CURRENT].data = DB; saveUsers(users); }
+}
+
+/* ---------- recurring / fixed costs ---------- */
+const pad2 = n => String(n).padStart(2,"0");
+const daysInMonth = (y,m) => new Date(y,m+1,0).getDate();
+function makeRecurDate(y,m,day){ return `${y}-${pad2(m+1)}-${pad2(Math.min(day,daysInMonth(y,m)))}`; }
+// Generate a real expense for each due month, tracked by lastGen so manual deletions aren't recreated.
+function materializeRecurring(){
+  const now=new Date(), curY=now.getFullYear(), curM=now.getMonth();
+  let added=false;
+  DB.recurring.forEach(r=>{
+    if(!r.active) return;
+    let y,m;
+    if(r.lastGen){ const [ly,lm]=r.lastGen.split("-").map(Number); y=lm===12?ly+1:ly; m=lm===12?0:lm; } // month after lastGen (lm is 1-based)
+    else { y=r.startY; m=r.startM; }
+    while(y<curY || (y===curY && m<=curM)){
+      DB.transactions.push({id:uid(),type:"expense",date:makeRecurDate(y,m,r.day),
+        amount:r.amount,cur:r.cur||"USD",wallet:r.wallet,category:r.category,desc:r.desc,recurId:r.id});
+      added=true;
+      if(m===11){y++;m=0;} else m++;
+    }
+    r.lastGen=`${curY}-${pad2(curM+1)}`;
+  });
+  if(added) persist();
+}
+
+/* =========================================================
+   AUTH UI
+   ========================================================= */
+function renderAuth(){
+  const users = getUsers();
+  const hasUsers = Object.keys(users).length>0;
+  authMode = hasUsers ? "login" : "signup";
+  drawAuth();
+}
+let authMode = "signup";
+function drawAuth(){
+  const b = $("#authBody"); $("#authErr").textContent="";
+  if(authMode==="signup"){
+    b.innerHTML = `
+      <div class="field"><label>Choose a Username (ID)</label><input id="suUser" autocomplete="off" placeholder="e.g. matoom"/></div>
+      <div class="field"><label>Create Password</label><input id="suPass" type="password" placeholder="••••••••"/></div>
+      <div class="field"><label>Confirm Password</label><input id="suPass2" type="password" placeholder="••••••••"/></div>
+      <div class="field"><label>Recovery Email or Phone (optional)</label><input id="suContact" autocomplete="off" placeholder="you@email.com / +66..."/></div>
+      <div class="field"><label>Security Question</label>
+        <select id="suQ">${SEC_QS.map(q=>`<option>${q}</option>`).join("")}</select></div>
+      <div class="field"><label>Answer <span class="muted">(used to reset your password)</span></label><input id="suA" autocomplete="off" placeholder="Your answer"/></div>
+      <button class="btn-primary" id="suBtn">Create Vault</button>
+      <div class="auth-switch">Already have an account? <button id="toLogin">Log in</button></div>`;
+    $("#suBtn").onclick = doSignup;
+    $("#toLogin").onclick = ()=>{authMode="login";drawAuth();};
+    b.querySelector("#suA").addEventListener("keydown",e=>{if(e.key==="Enter")doSignup();});
+  } else if(authMode==="recover"){
+    b.innerHTML = `
+      <div class="field"><label>Username (ID)</label><input id="rcUser" autocomplete="off" placeholder="Your username"/></div>
+      <button class="btn-ghost" id="rcFind" style="width:100%;padding:11px">Continue</button>
+      <div id="rcStep2"></div>
+      <div class="auth-switch"><button id="toLogin2">Back to log in</button></div>`;
+    $("#rcFind").onclick = recoverFindUser;
+    $("#toLogin2").onclick = ()=>{authMode="login";drawAuth();};
+    b.querySelector("#rcUser").addEventListener("keydown",e=>{if(e.key==="Enter")recoverFindUser();});
+  } else {
+    b.innerHTML = `
+      <div class="field"><label>Username (ID)</label><input id="liUser" autocomplete="off" placeholder="Username"/></div>
+      <div class="field"><label>Password</label><input id="liPass" type="password" placeholder="••••••••"/></div>
+      <button class="btn-primary" id="liBtn">Unlock</button>
+      <div class="auth-switch">No account yet? <button id="toSignup">Create one</button></div>
+      <div class="auth-switch" style="margin-top:8px"><button id="toRecover">Forgot password?</button></div>`;
+    $("#liBtn").onclick = doLogin;
+    $("#toSignup").onclick = ()=>{authMode="signup";drawAuth();};
+    $("#toRecover").onclick = ()=>{authMode="recover";drawAuth();};
+    b.querySelector("#liPass").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
+    b.querySelector("#liUser").focus?.();
+  }
+}
+const SEC_QS=["What was the name of your first pet?","What city were you born in?","What was your first school's name?","What is your mother's maiden name?","What was your childhood nickname?"];
+async function doSignup(){
+  const u = $("#suUser").value.trim();
+  const p = $("#suPass").value, p2 = $("#suPass2").value;
+  if(u.length<3) return authError("Username must be at least 3 characters.");
+  if(p.length<4) return authError("Password must be at least 4 characters.");
+  if(p!==p2) return authError("Passwords do not match.");
+  const users = getUsers();
+  if(users[u]) return authError("That username already exists.");
+  const ans=$("#suA").value.trim();
+  if(!ans) return authError("Please set a security answer so you can reset your password later.");
+  const salt = uid();
+  users[u] = { salt, hash: await sha(salt+p), data: blankDB(), created: Date.now(),
+    contact: $("#suContact").value.trim(), secQ: $("#suQ").value,
+    secA: await sha(salt+"|q|"+ans.toLowerCase()) };
+  saveUsers(users);
+  CURRENT = u; loadDB(); enterApp();
+}
+let recoverUser=null;
+function recoverFindUser(){
+  const u=$("#rcUser").value.trim();
+  const users=getUsers(), rec=users[u];
+  $("#authErr").textContent="";
+  if(!rec){ return authError("No account found with that username."); }
+  if(!rec.secQ || !rec.secA){
+    return authError("This account has no security question set, so it can't be reset here. Add one from Settings → Recovery after logging in.");
+  }
+  recoverUser=u;
+  const hint = rec.contact ? `<div class="muted" style="font-size:11.5px;margin-bottom:10px">A reset code would be sent to <b>${esc(maskContact(rec.contact))}</b> in the hosted version. Offline, verify with your security question:</div>` : "";
+  $("#rcStep2").innerHTML = `
+    ${hint}
+    <div class="field"><label>${esc(rec.secQ)}</label><input id="rcA" autocomplete="off" placeholder="Your answer"/></div>
+    <div class="field"><label>New Password</label><input id="rcNew" type="password" placeholder="••••••••"/></div>
+    <div class="field"><label>Confirm New Password</label><input id="rcNew2" type="password" placeholder="••••••••"/></div>
+    <button class="btn-primary" id="rcReset">Reset Password</button>`;
+  $("#rcReset").onclick=doRecover;
+  $("#rcFind").classList.add("hidden");
+  $("#rcUser").setAttribute("disabled","");
+  $("#rcA").focus();
+}
+async function doRecover(){
+  const users=getUsers(), rec=users[recoverUser];
+  const ans=$("#rcA").value.trim().toLowerCase();
+  const np=$("#rcNew").value, np2=$("#rcNew2").value;
+  if(await sha(rec.salt+"|q|"+ans)!==rec.secA) return authError("That answer doesn't match our records.");
+  if(np.length<4) return authError("New password must be at least 4 characters.");
+  if(np!==np2) return authError("Passwords do not match.");
+  rec.salt=uid(); rec.hash=await sha(rec.salt+np); rec.secA=await sha(rec.salt+"|q|"+ans);
+  saveUsers(users);
+  authError(""); authMode="login"; drawAuth();
+  $("#authErr").style.color="var(--green)"; $("#authErr").textContent="Password reset. You can log in now.";
+  setTimeout(()=>{$("#authErr").style.color="";},4000);
+}
+function maskContact(c){
+  if(c.includes("@")){ const [a,b]=c.split("@"); return (a[0]||"")+"***@"+b; }
+  return c.length>4 ? c.slice(0,2)+"****"+c.slice(-2) : "****";
+}
+async function doLogin(){
+  const u = $("#liUser").value.trim(), p = $("#liPass").value;
+  const users = getUsers();
+  const rec = users[u];
+  if(!rec) return authError("No account found with that username.");
+  if(rec.hash !== await sha(rec.salt+p)) return authError("Incorrect password.");
+  CURRENT = u; loadDB(); enterApp();
+}
+function authError(m){ $("#authErr").textContent = m; }
+
+function enterApp(){
+  $("#authScreen").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  DISPLAY_CUR = "USD";
+  syncCurToggle();
+  materializeRecurring();
+  refreshAccountSelect();
+  updateRateChip();
+  go(ROUTE||"dashboard");
+  fetchRate();   // pull a fresh live rate in the background
+}
+function logout(){
+  persist();
+  CURRENT=null; DB=null;
+  $("#app").classList.add("hidden");
+  $("#authScreen").classList.remove("hidden");
+  renderAuth();
+}
+
+/* =========================================================
+   NAV / SHELL
+   ========================================================= */
+const TITLES = {
+  dashboard:["Dashboard","Your wealth at a glance"],
+  transactions:["Transactions","Income & expenses ledger"],
+  portfolio:["Portfolio","Investments & holdings"],
+  budget:["Budget","Monthly spending limits"],
+  calendar:["Calendar","Cash-flow by day"],
+  wallets:["Accounts","Manage your wealth silos"],
+  settings:["Settings","Security & preferences"]
+};
+function go(route){
+  ROUTE = route;
+  $$("#nav a").forEach(a=>a.classList.toggle("active", a.dataset.route===route));
+  const [t,s] = TITLES[route]||["",""];
+  $("#pageTitle").textContent=t; $("#pageSub").textContent=s;
+  ({dashboard:viewDashboard,transactions:viewTransactions,portfolio:viewPortfolio,
+    budget:viewBudget,calendar:viewCalendar,wallets:viewWallets,settings:viewSettings}[route])();
+  $("#sidebar").classList.remove("open");
+}
+function refreshAccountSelect(){
+  const sel = $("#activeAcct");
+  const opts = ['<option value="all">All Accounts</option>']
+    .concat(DB.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`));
+  sel.innerHTML = opts.join("");
+  sel.value = DB.activeWallet||"all";
+}
+function syncCurToggle(){
+  $$("#curToggle button").forEach(b=>b.classList.toggle("on", b.dataset.cur===DISPLAY_CUR));
+}
+
+/* =========================================================
+   COMPUTED VALUES
+   ========================================================= */
+// convert an amount from one currency to another (USD/THB)
+function convCur(amount, from, to){
+  if(from===to) return amount;
+  const usd = from==="THB" ? amount/RATE() : amount;
+  return to==="THB" ? usd*RATE() : usd;
+}
+function txCur(t){ return t.cur || (DB.wallets.find(w=>w.id===t.wallet)?.currency) || "USD"; }
+function walletBalance(w){
+  // base balance + transactions tied to wallet (each converted into the wallet's currency)
+  let bal = w.balance||0;
+  DB.transactions.filter(t=>t.wallet===w.id).forEach(t=>{
+    const amt = convCur(t.amount, txCur(t), w.currency);
+    bal += (t.type==="income"? amt : -amt);
+  });
+  return bal; // in wallet currency
+}
+function netWorthUSD(){
+  let usd=0;
+  DB.wallets.forEach(w=> usd += (w.currency==="THB"? walletBalance(w)/RATE() : walletBalance(w)));
+  DB.holdings.forEach(h=> usd += (h.qty*h.current)); // holdings stored in USD
+  return usd;
+}
+function monthTx(d=new Date()){
+  return DB.transactions.filter(t=>{
+    const td=new Date(t.date);
+    return td.getMonth()===d.getMonth() && td.getFullYear()===d.getFullYear();
+  });
+}
+
+/* =========================================================
+   DASHBOARD
+   ========================================================= */
+function viewDashboard(){
+  const c = $("#content");
+  const liquidUSD = DB.wallets.reduce((s,w)=> s+(w.currency==="THB"?walletBalance(w)/RATE():walletBalance(w)),0);
+  const investUSD = DB.holdings.reduce((s,h)=> s+h.qty*h.current,0);
+  const investCostUSD = DB.holdings.reduce((s,h)=> s+h.qty*h.cost,0);
+  const gain = investUSD-investCostUSD;
+  const m = monthTx();
+  const incUSD = m.filter(t=>t.type==="income").reduce((s,t)=>s+txUSD(t),0);
+  const expUSD = m.filter(t=>t.type==="expense").reduce((s,t)=>s+txUSD(t),0);
+
+  let html = `<div class="cards">
+    <div class="card"><div class="k">Net Worth</div><div class="v gold">${fmtUSD(netWorthUSD())}</div>
+      <div class="d muted">Liquid + investments</div></div>
+    <div class="card"><div class="k">Liquid Assets</div><div class="v">${fmtUSD(liquidUSD)}</div>
+      <div class="d muted">${DB.wallets.length} account${DB.wallets.length!==1?"s":""}</div></div>
+    <div class="card"><div class="k">Investments</div><div class="v">${fmtUSD(investUSD)}</div>
+      <div class="d" style="color:${gain>=0?'var(--green)':'var(--red)'}">${gain>=0?"▲":"▼"} ${fmtUSD(Math.abs(gain))}</div></div>
+    <div class="card"><div class="k">This Month Net</div><div class="v">${fmtUSD(incUSD-expUSD)}</div>
+      <div class="d"><span style="color:var(--green)">+${fmtUSD(incUSD)}</span> · <span style="color:var(--red)">-${fmtUSD(expUSD)}</span></div></div>
+  </div>`;
+
+  // charts: spending by category (donut) + 6-month net cashflow (bars)
+  html += `<div class="panel"><div class="chart-wrap">
+      <div class="chart-box"><h3>Spending by Category</h3><div class="ph-sub">This month</div>${donutSpending()}</div>
+      <div class="chart-box"><h3>Cash Flow</h3><div class="ph-sub">Last 6 months (net)</div>${barsCashflow()}</div>
+    </div></div>`;
+
+  // recent transactions
+  const recent = [...DB.transactions].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,6);
+  html += `<div class="panel"><div class="panel-head"><div><h3>Recent Activity</h3></div>
+      <button class="btn-ghost" onclick="go('transactions')">View all</button></div>`;
+  if(!recent.length){ html += emptyBlock("No transactions yet","Add income or an expense to see it here."); }
+  else {
+    html += `<table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Type</th><th style="text-align:right">Amount</th></tr></thead><tbody>`;
+    recent.forEach(t=> html += txRow(t,false));
+    html += `</tbody></table>`;
+  }
+  html += `</div>`;
+  c.innerHTML = html;
+}
+const fmtUSD = usd => fmtNoConv(DISPLAY_CUR==="THB"? usd*RATE() : usd);
+function txUSD(t){
+  return convCur(t.amount, txCur(t), "USD");
+}
+
+function donutSpending(){
+  const m = monthTx().filter(t=>t.type==="expense");
+  const by = {};
+  m.forEach(t=> by[t.category]= (by[t.category]||0)+txUSD(t));
+  const entries = Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  if(!entries.length) return `<div class="empty" style="padding:30px">No spending this month.</div>`;
+  const total = entries.reduce((s,e)=>s+e[1],0);
+  const colors=["#c8a45c","#e2c27e","#7d8aa8","#9a6b5a","#5fbf86","#b07ec0","#6fa8b0"];
+  let acc=0, segs="";
+  entries.forEach((e,i)=>{
+    const frac=e[1]/total, a0=acc*2*Math.PI-Math.PI/2; acc+=frac; const a1=acc*2*Math.PI-Math.PI/2;
+    const lg=frac>0.5?1:0;
+    const x0=80+62*Math.cos(a0),y0=80+62*Math.sin(a0),x1=80+62*Math.cos(a1),y1=80+62*Math.sin(a1);
+    segs+=`<path d="M80,80 L${x0.toFixed(1)},${y0.toFixed(1)} A62,62 0 ${lg} 1 ${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${colors[i%colors.length]}"/>`;
+  });
+  let legend = entries.map((e,i)=>`<div class="li"><span class="sw" style="background:${colors[i%colors.length]}"></span>
+     ${esc(e[1]===0?e[0]:e[0])} <span class="muted" style="margin-left:auto">${fmtUSD(e[1])}</span></div>`).join("");
+  return `<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+    <svg width="160" height="160" viewBox="0 0 160 160">${segs}<circle cx="80" cy="80" r="34" fill="var(--panel)"/>
+      <text x="80" y="78" text-anchor="middle" fill="var(--muted)" font-size="9" letter-spacing="1">TOTAL</text>
+      <text x="80" y="94" text-anchor="middle" fill="var(--gold)" font-family="serif" font-size="14">${fmtUSD(total)}</text></svg>
+    <div class="legend" style="flex:1;min-width:160px">${legend}</div></div>`;
+}
+function barsCashflow(){
+  const now=new Date(); const months=[];
+  for(let i=5;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push(d); }
+  const data = months.map(d=>{
+    const tx=DB.transactions.filter(t=>{const td=new Date(t.date);return td.getMonth()===d.getMonth()&&td.getFullYear()===d.getFullYear();});
+    const inc=tx.filter(t=>t.type==="income").reduce((s,t)=>s+txUSD(t),0);
+    const exp=tx.filter(t=>t.type==="expense").reduce((s,t)=>s+txUSD(t),0);
+    return {label:d.toLocaleString(undefined,{month:"short"}), net:inc-exp};
+  });
+  const max=Math.max(1,...data.map(d=>Math.abs(d.net)));
+  let cols=data.map(d=>{
+    const h=Math.max(2,Math.abs(d.net)/max*130);
+    const col=d.net>=0?"linear-gradient(180deg,var(--gold-2),var(--gold))":"linear-gradient(180deg,#a8453f,var(--red))";
+    return `<div class="bcol"><div class="stk" style="height:${h}px;background:${col}" title="${fmtUSD(d.net)}"></div><div class="bl">${d.label}</div></div>`;
+  }).join("");
+  return `<div class="bars">${cols}</div>`;
+}
+
+/* =========================================================
+   WALLETS
+   ========================================================= */
+function viewWallets(){
+  const c=$("#content");
+  let html=`<div class="panel"><div class="panel-head"><div><h3>Accounts</h3><div class="ph-sub">Manage your wealth silos</div></div>
+     <button class="btn-gold" onclick="walletModal()">＋ Open Account</button></div>`;
+  if(!DB.wallets.length){ html+=emptyBlock("No wallets","Open your first account to begin tracking."); }
+  else {
+    html+=`<div class="wallet-grid">`;
+    DB.wallets.forEach(w=>{
+      const bal=walletBalance(w);
+      html+=`<div class="wallet">
+        <div class="wacts">
+          <button class="row-act" onclick="walletModal('${w.id}')" title="Rename / edit">✎</button>
+          <button class="row-act del" onclick="delWallet('${w.id}')" title="Close account">✕</button>
+        </div>
+        <div class="wt">${esc(w.type)}</div>
+        <div class="wn">${esc(w.name)}</div>
+        <div class="wb gold">${fmt(bal,w.currency)}</div>
+        <div class="wc">${w.currency} · native ${w.currency==="THB"?"฿":"$"}${bal.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+  html+=`</div>`;
+  c.innerHTML=html;
+}
+function walletModal(editId){
+  const w = editId ? DB.wallets.find(x=>x.id===editId) : null;
+  const types=["Checking","Savings","Cash","Credit","Brokerage","Crypto"];
+  const typeOpts=types.map(t=>`<option ${w&&w.type===t?"selected":""}>${t}</option>`).join("");
+  openModal(`<h3>${w?"Edit Account":"Open Account"}</h3>
+    <div class="field" style="margin-bottom:14px"><label>Account Name</label>
+      <input id="wName" placeholder="e.g. Main Checking" value="${w?esc(w.name):""}"/></div>
+    <div class="grid2">
+      <div class="field"><label>Type</label><select id="wType">${typeOpts}</select></div>
+      <div class="field"><label>Currency</label><select id="wCur" ${w?"disabled title='Currency cannot change after opening'":""}>
+        <option ${w&&w.currency==="USD"?"selected":""}>USD</option>
+        <option ${w&&w.currency==="THB"?"selected":""}>THB</option></select></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label>${w?"Balance (native)":"Opening Balance"}</label>
+      <input id="wBal" type="number" step="0.01" placeholder="0.00" value="${w?w.balance:""}"/></div>
+    ${w?`<div class="muted" style="font-size:11px;margin-top:8px">Note: this sets the opening balance. Transactions you've added still adjust it.</div>`:""}`,
+    ()=>{
+      const name=$("#wName").value.trim(); if(!name) return false;
+      if(w){
+        w.name=name; w.type=$("#wType").value; w.balance=parseFloat($("#wBal").value)||0;
+      } else {
+        DB.wallets.push({id:uid(),name,type:$("#wType").value,currency:$("#wCur").value,balance:parseFloat($("#wBal").value)||0});
+      }
+      persist(); refreshAccountSelect(); viewWallets(); return true;
+    });
+}
+function delWallet(id){
+  const w=DB.wallets.find(x=>x.id===id); if(!w) return;
+  const txCount=DB.transactions.filter(t=>t.wallet===id).length;
+  const recCount=DB.recurring.filter(r=>r.wallet===id).length;
+  const others=DB.wallets.filter(x=>x.id!==id);
+
+  // nothing attached → simple confirm
+  if(txCount===0 && recCount===0){
+    if(!confirm(`Close account "${w.name}"?`)) return;
+    finishDelWallet(id); return;
+  }
+
+  const otherOpts=others.map(o=>`<option value="${o.id}">${esc(o.name)} (${o.currency})</option>`).join("");
+  const linked=`${txCount} transaction${txCount!==1?"s":""}${recCount?` and ${recCount} fixed cost${recCount!==1?"s":""}`:""}`;
+  openModal(`<h3>Close "${esc(w.name)}"</h3>
+    <div class="muted" style="font-size:13px;margin-bottom:16px">This account has <b style="color:var(--txt)">${linked}</b> linked to it. What should happen to them?</div>
+    <label class="opt"><input type="radio" name="delMode" value="move" ${others.length?"checked":"disabled"}/>
+      <span>Move them to another account${others.length?"":" <span class='muted'>(no other account available)</span>"}</span></label>
+    <div class="field ${others.length?"":"hidden"}" id="moveTargetWrap" style="margin:6px 0 14px 28px">
+      <select id="moveTarget">${otherOpts}</select></div>
+    <label class="opt"><input type="radio" name="delMode" value="delete" ${others.length?"":"checked"}/>
+      <span>Delete them permanently along with the account</span></label>
+    <div class="muted" style="font-size:11.5px;margin-top:12px">Moving keeps each entry in its original currency, so balances stay correct.</div>`,
+    ()=>{
+      const mode=(document.querySelector('input[name="delMode"]:checked')||{}).value;
+      if(mode==="move"){
+        const target=$("#moveTarget").value;
+        DB.transactions.forEach(t=>{ if(t.wallet===id) t.wallet=target; });
+        DB.recurring.forEach(r=>{ if(r.wallet===id) r.wallet=target; });
+      } else {
+        const delRec=new Set(DB.recurring.filter(r=>r.wallet===id).map(r=>r.id));
+        DB.transactions=DB.transactions.filter(t=>t.wallet!==id && !delRec.has(t.recurId));
+        DB.recurring=DB.recurring.filter(r=>r.wallet!==id);
+      }
+      finishDelWallet(id); return true;
+    });
+  // show/hide target picker with the radio choice
+  $$('input[name="delMode"]').forEach(r=>r.onchange=()=>{
+    $("#moveTargetWrap").classList.toggle("hidden", document.querySelector('input[name="delMode"]:checked').value!=="move");
+  });
+}
+function finishDelWallet(id){
+  DB.wallets=DB.wallets.filter(w=>w.id!==id);
+  if(DB.activeWallet===id) DB.activeWallet="all";
+  persist(); refreshAccountSelect(); viewWallets();
+}
+
+/* =========================================================
+   TRANSACTIONS
+   ========================================================= */
+function activeFilter(t){ return DB.activeWallet==="all" || t.wallet===DB.activeWallet; }
+function viewTransactions(){
+  const c=$("#content");
+  let list=[...DB.transactions].filter(activeFilter).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  let html=`<div class="panel"><div class="panel-head"><div><h3>Ledger</h3><div class="ph-sub">${list.length} entr${list.length===1?"y":"ies"}</div></div>
+     <button class="btn-gold" onclick="txModal()">＋ Add Transaction</button></div>`;
+  if(!DB.wallets.length){ html+=emptyBlock("Add an account first","Transactions are linked to an account. Open one under Wallets."); }
+  else if(!list.length){ html+=emptyBlock("No transactions","Record your first income or expense, or set a fixed monthly cost."); }
+  else{
+    html+=`<table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Type</th><th style="text-align:right">Amount</th><th></th></tr></thead><tbody>`;
+    list.forEach(t=> html+=txRow(t,true));
+    html+=`</tbody></table>`;
+  }
+  html+=`</div>`;
+
+  // ----- Fixed Costs manager -----
+  html+=`<div class="panel"><div class="panel-head">
+      <div><h3>Fixed Costs</h3><div class="ph-sub">Recurring monthly payments — posted automatically</div></div>
+      <button class="btn-gold" onclick="txModal()">＋ Add Fixed Cost</button></div>`;
+  if(!DB.recurring.length){
+    html+=emptyBlock("No fixed costs","Add a recurring expense like rent or subscriptions. It will duplicate every month.");
+  } else {
+    const monthlyUSD=DB.recurring.filter(r=>r.active).reduce((s,r)=>{
+      const w=DB.wallets.find(x=>x.id===r.wallet); return s+(w&&w.currency==="THB"?r.amount/RATE():r.amount);},0);
+    DB.recurring.forEach(r=>{
+      const w=DB.wallets.find(x=>x.id===r.wallet);
+      html+=`<div class="fixrow ${r.active?"":"paused"}">
+        <div class="fi"><b>${esc(r.desc||r.category)}</b> <span class="pill fix">↻ day ${r.day}</span>
+          <span class="muted">${esc(r.category)} · ${w?esc(w.name):"—"}${r.active?"":" · paused"}</span></div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="font-weight:600">${fmt(r.amount, w?w.currency:"USD")}<span class="muted" style="font-size:11px">/mo</span></div>
+          <button class="row-act" onclick="recurModal('${r.id}')" title="Edit">✎</button>
+          <button class="row-act" onclick="toggleRecur('${r.id}')" title="${r.active?"Pause":"Resume"}">${r.active?"⏸":"▶"}</button>
+          <button class="row-act del" onclick="delRecur('${r.id}')" title="Remove" style="color:var(--muted)">✕</button>
+        </div></div>`;
+    });
+    html+=`<div class="fixrow" style="border-top:1px solid var(--line);margin-top:4px"><div class="fi muted">Total fixed costs / month</div>
+      <div class="gold" style="font-family:var(--serif);font-size:18px">${fmtUSD(monthlyUSD)}</div></div>`;
+  }
+  html+=`</div>`;
+  c.innerHTML=html;
+}
+function recurModal(id){
+  const r=DB.recurring.find(x=>x.id===id); if(!r) return;
+  const wopts=DB.wallets.map(w=>`<option value="${w.id}" ${w.id===r.wallet?"selected":""}>${esc(w.name)} (${w.currency})</option>`).join("");
+  openModal(`<h3>Edit Fixed Cost</h3>
+    <div class="grid2">
+      <div class="field"><label>Amount</label><input id="rAmt" type="number" step="0.01" value="${r.amount}"/></div>
+      <div class="field"><label>Day of month paid</label><input id="rDay" type="number" min="1" max="31" value="${r.day}"/></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label>Account</label><select id="rWallet">${wopts}</select></div>
+    <div class="field" style="margin-top:14px"><label>Category</label><input id="rCat" list="catList" value="${esc(r.category)}"/>
+      <datalist id="catList">${CATS.map(x=>`<option value="${x}">`).join("")}</datalist></div>
+    <div class="field" style="margin-top:14px"><label>Description</label><input id="rDesc" value="${esc(r.desc||"")}"/></div>
+    <div class="muted" style="font-size:11.5px;margin-top:10px">Changes apply to this month onward and update existing auto-posted entries. Past months you manually edited stay as they are.</div>`,
+    ()=>{
+      const a=parseFloat($("#rAmt").value); if(!a||a<=0) return false;
+      let day=parseInt($("#rDay").value)||1; day=Math.min(31,Math.max(1,day));
+      r.amount=a; r.day=day; r.wallet=$("#rWallet").value;
+      r.category=$("#rCat").value.trim()||"Other"; r.desc=$("#rDesc").value.trim();
+      // update current & future auto-posted occurrences (those not individually edited keep in sync)
+      const now=new Date(), curKey=now.getFullYear()*12+now.getMonth();
+      DB.transactions.forEach(t=>{
+        if(t.recurId!==r.id) return;
+        const td=new Date(t.date); if(td.getFullYear()*12+td.getMonth()<curKey) return; // leave past untouched
+        t.amount=a; t.wallet=r.wallet; t.category=r.category; t.desc=r.desc;
+        t.date=makeRecurDate(td.getFullYear(),td.getMonth(),day);
+      });
+      persist(); refreshAccountSelect(); viewTransactions(); return true;
+    });
+}
+function toggleRecur(id){
+  const r=DB.recurring.find(x=>x.id===id); if(!r) return;
+  r.active=!r.active;
+  if(r.active){ materializeRecurring(); } // resume fills any months missed while paused (lastGen tracks where it left off)
+  persist(); viewTransactions();
+}
+function delRecur(id){
+  const r=DB.recurring.find(x=>x.id===id); if(!r) return;
+  const keep=confirm("Remove this fixed cost?\n\nOK = remove it AND delete its auto-posted entries.\nCancel = keep it.");
+  if(!keep) return;
+  DB.transactions=DB.transactions.filter(t=>t.recurId!==id);
+  DB.recurring=DB.recurring.filter(x=>x.id!==id);
+  persist(); refreshAccountSelect(); viewTransactions();
+}
+function txRow(t,withDel){
+  const w=DB.wallets.find(x=>x.id===t.wallet);
+  const sign=t.type==="income"?"+":"-";
+  const col=t.type==="income"?"var(--green)":"var(--red)";
+  const fixedTag = t.recurId ? ` <span class="pill fix" title="Fixed monthly cost">↻ fixed</span>` : "";
+  return `<tr>
+    <td class="muted">${new Date(t.date).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</td>
+    <td>${esc(t.desc||t.category)}${fixedTag}<div class="muted" style="font-size:11px">${esc(t.category)}</div></td>
+    <td class="muted">${w?esc(w.name):"—"}</td>
+    <td><span class="pill ${t.type==="income"?"in":"out"}">${t.type}</span></td>
+    <td style="text-align:right;color:${col};font-weight:600">${sign}${fmt(t.amount, txCur(t))}</td>
+    ${withDel?`<td style="text-align:right;white-space:nowrap"><button class="row-act" onclick="editTx('${t.id}')" title="Change date / amount">✎</button><button class="row-act" onclick="delTx('${t.id}')" title="Delete">✕</button></td>`:""}
+  </tr>`;
+}
+const CATS=["Salary","Groceries","Dining","Rent","Utilities","Transport","Shopping","Health","Entertainment","Travel","Subscription","Insurance","Loan","Transfer","Other"];
+function txModal(){
+  if(!DB.wallets.length){ alert("Please open an account first (Wallets)."); return; }
+  const wopts=DB.wallets.map(w=>`<option value="${w.id}">${esc(w.name)} (${w.currency})</option>`).join("");
+  const today=new Date().toISOString().slice(0,10);
+  const curDay=new Date().getDate();
+  openModal(`<h3>Add Transaction</h3>
+    <div class="grid2">
+      <div class="field"><label>Type</label><select id="tType">
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+        <option value="fixed">Fixed cost (monthly)</option></select></div>
+      <div class="field" id="dateField"><label>Date</label><input id="tDate" type="date" value="${today}"/></div>
+      <div class="field hidden" id="dayField"><label>Day of month paid</label>
+        <input id="tDay" type="number" min="1" max="31" value="${curDay}"/></div>
+    </div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="field"><label>Amount</label>
+        <div class="amt-wrap"><input id="tAmt" type="number" step="0.01" placeholder="0.00"/>
+          <div class="amt-cur" id="tCurToggle"><button type="button" data-c="USD" class="on">$</button><button type="button" data-c="THB">฿</button></div></div></div>
+      <div class="field"><label>Account</label><select id="tWallet">${wopts}</select></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label>Category</label><input id="tCat" list="catList" placeholder="e.g. Groceries"/>
+      <datalist id="catList">${CATS.map(x=>`<option value="${x}">`).join("")}</datalist></div>
+    <div class="field" style="margin-top:14px"><label>Description (optional)</label><input id="tDesc" placeholder="Note"/></div>
+    <div class="muted hidden" id="fixedNote" style="font-size:11.5px;margin-top:10px">
+      ↻ This becomes a fixed monthly cost — it posts automatically on the chosen day every month, starting this month. You can edit or remove it anytime from the Fixed Costs list.</div>`,
+    ()=>{
+      const amt=parseFloat($("#tAmt").value); if(!amt||amt<=0) return false;
+      const type=$("#tType").value, cur=txAmtCur;
+      const cat=$("#tCat").value.trim()||"Other", desc=$("#tDesc").value.trim(), wallet=$("#tWallet").value;
+      if(type==="fixed"){
+        let day=parseInt($("#tDay").value)||1; day=Math.min(31,Math.max(1,day));
+        const now=new Date();
+        DB.recurring.push({id:uid(),category:cat,desc,amount:amt,cur,wallet,day,active:true,
+          startY:now.getFullYear(),startM:now.getMonth(),lastGen:null});
+        materializeRecurring();
+      } else {
+        DB.transactions.push({id:uid(),type,date:$("#tDate").value,amount:amt,cur,wallet,category:cat,desc});
+      }
+      persist(); refreshAccountSelect(); viewTransactions(); return true;
+    });
+  // per-entry currency switch (defaults to the chosen account's currency)
+  let txAmtCur = DB.wallets[0]?.currency || "USD";
+  const setTxCur=c=>{ txAmtCur=c; $$("#tCurToggle button").forEach(b=>b.classList.toggle("on",b.dataset.c===c)); };
+  setTxCur(txAmtCur);
+  $$("#tCurToggle button").forEach(b=>b.onclick=()=>setTxCur(b.dataset.c));
+  $("#tWallet").onchange=e=>{ const w=DB.wallets.find(x=>x.id===e.target.value); if(w) setTxCur(w.currency); };
+  // toggle date vs day-of-month based on type
+  $("#tType").onchange=e=>{
+    const fixed=e.target.value==="fixed";
+    $("#dateField").classList.toggle("hidden",fixed);
+    $("#dayField").classList.toggle("hidden",!fixed);
+    $("#fixedNote").classList.toggle("hidden",!fixed);
+  };
+}
+function delTx(id){ DB.transactions=DB.transactions.filter(t=>t.id!==id); persist(); viewTransactions(); }
+function editTx(id){
+  const t=DB.transactions.find(x=>x.id===id); if(!t) return;
+  const w=DB.wallets.find(x=>x.id===t.wallet);
+  const isFixed=!!t.recurId;
+  openModal(`<h3>Edit Transaction</h3>
+    ${isFixed?`<div class="muted" style="font-size:11.5px;margin-bottom:14px">↻ This is one month's occurrence of a fixed cost. Editing here changes only this month. To change every month, edit the Fixed Cost itself.</div>`:""}
+    <div class="grid2">
+      <div class="field"><label>Date paid</label><input id="eDate" type="date" value="${t.date}"/></div>
+      <div class="field"><label>Amount</label>
+        <div class="amt-wrap"><input id="eAmt" type="number" step="0.01" value="${t.amount}"/>
+          <div class="amt-cur" id="eCurToggle"><button type="button" data-c="USD">$</button><button type="button" data-c="THB">฿</button></div></div></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label>Description</label><input id="eDesc" value="${esc(t.desc||"")}"/></div>`,
+    ()=>{
+      const a=parseFloat($("#eAmt").value); if(!a||a<=0) return false;
+      t.date=$("#eDate").value; t.amount=a; t.cur=eCur; t.desc=$("#eDesc").value.trim();
+      persist(); refreshAccountSelect(); viewTransactions(); return true;
+    });
+  let eCur=txCur(t);
+  const setECur=c=>{ eCur=c; $$("#eCurToggle button").forEach(b=>b.classList.toggle("on",b.dataset.c===c)); };
+  setECur(eCur);
+  $$("#eCurToggle button").forEach(b=>b.onclick=()=>setECur(b.dataset.c));
+}
+
+/* =========================================================
+   PORTFOLIO
+   ========================================================= */
+function viewPortfolio(){
+  const c=$("#content");
+  const valUSD=DB.holdings.reduce((s,h)=>s+h.qty*h.current,0);
+  const costUSD=DB.holdings.reduce((s,h)=>s+h.qty*h.cost,0);
+  const gain=valUSD-costUSD, pct=costUSD?gain/costUSD*100:0;
+  let html=`<div class="cards">
+    <div class="card"><div class="k">Portfolio Value</div><div class="v gold">${fmtUSD(valUSD)}</div></div>
+    <div class="card"><div class="k">Total Cost</div><div class="v">${fmtUSD(costUSD)}</div></div>
+    <div class="card"><div class="k">Total Return</div><div class="v" style="color:${gain>=0?'var(--green)':'var(--red)'}">${gain>=0?"▲":"▼"} ${fmtUSD(Math.abs(gain))}</div>
+      <div class="d" style="color:${gain>=0?'var(--green)':'var(--red)'}">${pct>=0?"+":""}${pct.toFixed(2)}%</div></div>
+  </div>`;
+  html+=`<div class="panel"><div class="panel-head"><div><h3>Holdings</h3><div class="ph-sub">Investments &amp; assets</div></div>
+     <button class="btn-gold" onclick="holdModal()">＋ Add Holding</button></div>`;
+  if(!DB.holdings.length){ html+=emptyBlock("No holdings","Add a stock, fund, or crypto position. Values are entered in USD."); }
+  else{
+    html+=`<table><thead><tr><th>Asset</th><th style="text-align:right">Qty</th><th style="text-align:right">Avg Cost</th><th style="text-align:right">Price</th><th style="text-align:right">Value</th><th style="text-align:right">Return</th><th></th></tr></thead><tbody>`;
+    DB.holdings.forEach(h=>{
+      const val=h.qty*h.current, g=val-h.qty*h.cost, gp=h.cost?g/(h.qty*h.cost)*100:0;
+      html+=`<tr>
+        <td><b>${esc(h.symbol)}</b><div class="muted" style="font-size:11px">${esc(h.name||"")}</div></td>
+        <td style="text-align:right">${h.qty}</td>
+        <td style="text-align:right" class="muted">${fmtUSD(h.cost)}</td>
+        <td style="text-align:right">${fmtUSD(h.current)}</td>
+        <td style="text-align:right;font-weight:600">${fmtUSD(val)}</td>
+        <td style="text-align:right;color:${g>=0?'var(--green)':'var(--red)'}">${g>=0?"+":""}${fmtUSD(g)}<div style="font-size:11px">${gp>=0?"+":""}${gp.toFixed(1)}%</div></td>
+        <td style="text-align:right"><button class="row-act" onclick="delHold('${h.id}')">✕</button></td>
+      </tr>`;
+    });
+    html+=`</tbody></table>`;
+  }
+  html+=`</div>`;
+  c.innerHTML=html;
+}
+function holdModal(){
+  openModal(`<h3>Add Holding</h3>
+    <div class="grid2">
+      <div class="field"><label>Symbol</label><input id="hSym" placeholder="e.g. AAPL"/></div>
+      <div class="field"><label>Name</label><input id="hName" placeholder="e.g. Apple Inc."/></div>
+    </div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="field"><label>Quantity</label><input id="hQty" type="number" step="any" placeholder="0"/></div>
+      <div class="field"><label>Avg Cost (USD)</label><input id="hCost" type="number" step="any" placeholder="0.00"/></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label>Current Price (USD)</label><input id="hCur" type="number" step="any" placeholder="0.00"/></div>`,
+    ()=>{
+      const sym=$("#hSym").value.trim(), qty=parseFloat($("#hQty").value);
+      if(!sym||!qty) return false;
+      DB.holdings.push({id:uid(),symbol:sym.toUpperCase(),name:$("#hName").value.trim(),
+        qty,cost:parseFloat($("#hCost").value)||0,current:parseFloat($("#hCur").value)||0});
+      persist(); viewPortfolio(); return true;
+    });
+}
+function delHold(id){ DB.holdings=DB.holdings.filter(h=>h.id!==id); persist(); viewPortfolio(); }
+
+/* =========================================================
+   BUDGET
+   ========================================================= */
+function plannedIncomeUSD(){
+  const s=DB.settings; if(!s.plannedIncome) return 0;
+  return s.plannedCur==="THB" ? s.plannedIncome/RATE() : s.plannedIncome;
+}
+function viewBudget(){
+  const c=$("#content");
+  const m=monthTx();
+  const monthName=new Date().toLocaleString(undefined,{month:"long",year:"numeric"});
+  const incActualUSD=m.filter(t=>t.type==="income").reduce((s,t)=>s+txUSD(t),0);
+  const expUSD=m.filter(t=>t.type==="expense").reduce((s,t)=>s+txUSD(t),0);
+  const plannedUSD=plannedIncomeUSD();
+  const basisUSD = plannedUSD>0 ? plannedUSD : incActualUSD;   // budget scales off this
+  const savedUSD = incActualUSD - expUSD;
+  const totalPct = DB.allocations.reduce((s,a)=>s+(+a.pct||0),0);
+
+  // ---- Income Allocation (percent of monthly income) ----
+  let html=`<div class="panel"><div class="panel-head">
+      <div><h3>Income Allocation</h3><div class="ph-sub">Budget as a % of this month's income · ${monthName}</div></div>
+      <button class="btn-gold" onclick="allocModal()">＋ Add Allocation</button></div>`;
+
+  html+=`<div class="cards" style="margin-bottom:18px">
+    <div class="card"><div class="k">Income Basis</div><div class="v gold">${fmtUSD(basisUSD)}</div>
+      <div class="d muted">${plannedUSD>0?"Planned":"Earned this month"}</div></div>
+    <div class="card"><div class="k">Spent</div><div class="v" style="color:var(--red)">${fmtUSD(expUSD)}</div>
+      <div class="d muted">${basisUSD?((expUSD/basisUSD*100).toFixed(0)):0}% of income</div></div>
+    <div class="card"><div class="k">Saved So Far</div><div class="v" style="color:${savedUSD>=0?'var(--green)':'var(--red)'}">${fmtUSD(savedUSD)}</div>
+      <div class="d muted">${basisUSD?((savedUSD/basisUSD*100).toFixed(0)):0}% of income</div></div>
+    <div class="card"><div class="k">Allocated</div><div class="v" style="color:${totalPct===100?'var(--gold)':(totalPct>100?'var(--red)':'var(--txt)')}">${totalPct}%</div>
+      <div class="d muted">${totalPct===100?"Fully allocated":(totalPct>100?(totalPct-100)+"% over":(100-totalPct)+"% unallocated")}</div></div>
+  </div>`;
+
+  // planned income setter
+  const s=DB.settings;
+  html+=`<div class="set-row" style="margin-bottom:6px">
+    <div class="sk">Planned monthly income <span class="muted">Optional — budget off an expected figure instead of what's earned so far</span></div>
+    <div style="display:flex;gap:8px">
+      <input id="plInc" type="number" step="0.01" value="${s.plannedIncome||""}" placeholder="auto"
+        style="width:130px;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:9px 11px;outline:none"/>
+      <select id="plCur" style="background:var(--panel-2);border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:9px;outline:none">
+        <option ${s.plannedCur==="USD"?"selected":""}>USD</option><option ${s.plannedCur==="THB"?"selected":""}>THB</option></select>
+      <button class="btn-ghost" onclick="savePlannedIncome()">Save</button>
+    </div></div>`;
+
+  // allocation buckets
+  if(!DB.allocations.length){
+    html+=emptyBlock("No allocations","Add a saving or spending bucket as a percentage of income.");
+  } else {
+    DB.allocations.forEach(a=>{
+      const targetUSD = (+a.pct||0)/100 * basisUSD;
+      const actualUSD = a.kind==="saving" ? savedUSD : expUSD;
+      const pctUsed = targetUSD>0 ? Math.min(100, Math.max(0,actualUSD)/targetUSD*100) : 0;
+      let over, note, barClass;
+      if(a.kind==="saving"){
+        over=false; barClass="save";
+        note = savedUSD>=targetUSD ? `Goal met · ${fmtUSD(savedUSD-targetUSD)} above target`
+                                   : `${fmtUSD(Math.max(0,targetUSD-savedUSD))} short of goal`;
+      } else {
+        over=expUSD>targetUSD; barClass=over?"over":"";
+        note = over ? `Over by ${fmtUSD(expUSD-targetUSD)}` : `${fmtUSD(targetUSD-expUSD)} left to spend`;
+      }
+      html+=`<div class="bud">
+        <div class="bud-top">
+          <div><b>${esc(a.name)}</b> <span class="pill ${a.kind==="saving"?"in":"out"}" style="font-size:10px">${a.kind}</span>
+            <span class="muted" style="margin-left:6px">${a.pct}% of income</span></div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="color:${over?'var(--red)':'var(--muted)'}">${fmtUSD(actualUSD)} / ${fmtUSD(targetUSD)}</span>
+            <button class="row-act" onclick="allocModal('${a.id}')" title="Edit">✎</button>
+            <button class="row-act del" onclick="delAlloc('${a.id}')" title="Remove" style="color:var(--muted)">✕</button>
+          </div></div>
+        <div class="bar ${barClass}"><i style="width:${pctUsed}%"></i></div>
+        <div class="muted" style="font-size:11px;margin-top:5px">${note}</div>
+      </div>`;
+    });
+  }
+  html+=`</div>`;
+
+  // ---- Category budgets (fixed limits) ----
+  html+=`<div class="panel"><div class="panel-head"><div><h3>Category Limits</h3>
+     <div class="ph-sub">Fixed monthly caps per category</div></div>
+     <button class="btn-gold" onclick="budModal()">＋ Set Limit</button></div>`;
+  if(!DB.budgets.length){ html+=emptyBlock("No category limits","Optionally cap individual categories like Groceries or Dining."); }
+  else{
+    DB.budgets.forEach(b=>{
+      const spentUSD=m.filter(t=>t.type==="expense"&&t.category.toLowerCase()===b.category.toLowerCase())
+        .reduce((s,t)=>s+txUSD(t),0);
+      const limUSD=b.currency==="THB"?b.amount/RATE():b.amount;
+      const pct=limUSD?Math.min(100,spentUSD/limUSD*100):0;
+      const over=spentUSD>limUSD;
+      html+=`<div class="bud">
+        <div class="bud-top"><div><b>${esc(b.category)}</b> <button class="row-act" onclick="delBud('${b.id}')">✕</button></div>
+          <div class="${over?'':''}" style="color:${over?'var(--red)':'var(--muted)'}">${fmtUSD(spentUSD)} / ${fmtUSD(limUSD)}</div></div>
+        <div class="bar ${over?'over':''}"><i style="width:${pct}%"></i></div>
+        <div class="muted" style="font-size:11px;margin-top:5px">${over?`Over by ${fmtUSD(spentUSD-limUSD)}`:`${fmtUSD(limUSD-spentUSD)} remaining`}</div>
+      </div>`;
+    });
+  }
+  html+=`</div>`;
+  c.innerHTML=html;
+}
+function budModal(){
+  openModal(`<h3>Set Budget</h3>
+    <div class="field" style="margin-bottom:14px"><label>Category</label><input id="bCat" placeholder="e.g. Groceries"/></div>
+    <div class="grid2">
+      <div class="field"><label>Monthly Limit</label><input id="bAmt" type="number" step="0.01" placeholder="0.00"/></div>
+      <div class="field"><label>Currency</label><select id="bCur"><option>USD</option><option>THB</option></select></div>
+    </div>`,
+    ()=>{
+      const cat=$("#bCat").value.trim(), amt=parseFloat($("#bAmt").value);
+      if(!cat||!amt) return false;
+      DB.budgets=DB.budgets.filter(b=>b.category.toLowerCase()!==cat.toLowerCase());
+      DB.budgets.push({id:uid(),category:cat,amount:amt,currency:$("#bCur").value});
+      persist(); viewBudget(); return true;
+    });
+}
+function delBud(id){ DB.budgets=DB.budgets.filter(b=>b.id!==id); persist(); viewBudget(); }
+function savePlannedIncome(){
+  DB.settings.plannedIncome=parseFloat($("#plInc").value)||0;
+  DB.settings.plannedCur=$("#plCur").value;
+  persist(); viewBudget();
+}
+function allocModal(id){
+  const a = id ? DB.allocations.find(x=>x.id===id) : null;
+  openModal(`<h3>${a?"Edit Allocation":"Add Allocation"}</h3>
+    <div class="field" style="margin-bottom:14px"><label>Name</label>
+      <input id="aName" placeholder="e.g. Saving, Needs, Wants" value="${a?esc(a.name):""}"/></div>
+    <div class="grid2">
+      <div class="field"><label>Type</label><select id="aKind">
+        <option value="saving" ${a&&a.kind==="saving"?"selected":""}>Saving (set aside)</option>
+        <option value="spending" ${a&&a.kind==="spending"?"selected":""}>Spending (limit)</option></select></div>
+      <div class="field"><label>Percent of income</label><input id="aPct" type="number" min="0" max="100" step="1" value="${a?a.pct:""}" placeholder="e.g. 20"/></div>
+    </div>
+    <div class="muted" style="font-size:11.5px;margin-top:12px">The actual budget amount recalculates each month from that month's income. Saving tracks income minus spending; Spending tracks total expenses against the target.</div>`,
+    ()=>{
+      const name=$("#aName").value.trim(); let pct=parseFloat($("#aPct").value);
+      if(!name||isNaN(pct)) return false; pct=Math.min(100,Math.max(0,pct));
+      if(a){ a.name=name; a.kind=$("#aKind").value; a.pct=pct; }
+      else { DB.allocations.push({id:uid(),name,kind:$("#aKind").value,pct}); }
+      persist(); viewBudget(); return true;
+    });
+}
+function delAlloc(id){ DB.allocations=DB.allocations.filter(a=>a.id!==id); persist(); viewBudget(); }
+
+/* =========================================================
+   CALENDAR
+   ========================================================= */
+function viewCalendar(){
+  const c=$("#content");
+  const y=calRef.getFullYear(), mo=calRef.getMonth();
+  const first=new Date(y,mo,1), startDow=first.getDay();
+  const days=new Date(y,mo+1,0).getDate();
+  const today=new Date();
+  let cells="";
+  for(let i=0;i<startDow;i++) cells+=`<div class="cal-cell blank"></div>`;
+  for(let d=1;d<=days;d++){
+    const tx=DB.transactions.filter(t=>{const td=new Date(t.date);return td.getDate()===d&&td.getMonth()===mo&&td.getFullYear()===y;});
+    const inc=tx.filter(t=>t.type==="income").reduce((s,t)=>s+txUSD(t),0);
+    const exp=tx.filter(t=>t.type==="expense").reduce((s,t)=>s+txUSD(t),0);
+    const isToday=today.getDate()===d&&today.getMonth()===mo&&today.getFullYear()===y;
+    cells+=`<div class="cal-cell ${isToday?'today':''}"><div class="dn">${d}</div><div class="cal-amt">
+      ${inc?`<div class="ci">+${fmtUSD(inc)}</div>`:""}${exp?`<div class="co">-${fmtUSD(exp)}</div>`:""}</div></div>`;
+  }
+  const dows=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div class="cal-dow">${d}</div>`).join("");
+  const mIncome=monthTx(calRef).filter(t=>t.type==="income").reduce((s,t)=>s+txUSD(t),0);
+  const mExp=monthTx(calRef).filter(t=>t.type==="expense").reduce((s,t)=>s+txUSD(t),0);
+  c.innerHTML=`<div class="panel">
+    <div class="cal-head">
+      <button class="btn-ghost" onclick="calMove(-1)">‹ Prev</button>
+      <div style="text-align:center"><h3 style="margin:0">${calRef.toLocaleString(undefined,{month:"long",year:"numeric"})}</h3>
+        <div class="ph-sub" style="margin:4px 0 0"><span style="color:var(--green)">+${fmtUSD(mIncome)}</span> · <span style="color:var(--red)">-${fmtUSD(mExp)}</span> · net ${fmtUSD(mIncome-mExp)}</div></div>
+      <button class="btn-ghost" onclick="calMove(1)">Next ›</button>
+    </div>
+    <div class="cal-grid">${dows}${cells}</div>
+  </div>`;
+}
+function calMove(n){ calRef=new Date(calRef.getFullYear(),calRef.getMonth()+n,1); viewCalendar(); }
+
+/* =========================================================
+   EXCHANGE RATE (live USD/THB)
+   ========================================================= */
+const RATE_API = "https://open.er-api.com/v6/latest/USD";
+let rateLoading = false;
+function updateRateChip(){
+  const chip=$("#rateChip"), txt=$("#rateText");
+  if(!chip) return;
+  const r=RATE();
+  txt.textContent = `1 USD = ฿${r.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const live = DB?.settings?.rateLive;
+  chip.classList.toggle("stale", !live);
+  chip.title = live
+    ? `Live rate · updated ${DB.settings.rateUpdated?new Date(DB.settings.rateUpdated).toLocaleString():""} · click to refresh`
+    : "Manual rate · click to fetch the live rate";
+}
+async function fetchRate(){
+  if(rateLoading) return;
+  rateLoading=true;
+  $("#rateSpin")?.classList.remove("hidden");
+  try{
+    const res = await fetch(RATE_API,{cache:"no-store"});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const data = await res.json();
+    const thb = data?.rates?.THB;
+    if(!thb) throw new Error("No THB rate");
+    DB.settings.rate = thb;
+    DB.settings.rateLive = true;
+    DB.settings.rateUpdated = (data.time_last_update_unix? data.time_last_update_unix*1000 : Date.now());
+    persist();
+    updateRateChip();
+    if(ROUTE) go(ROUTE);     // re-render so converted values reflect the new rate
+    return {ok:true, thb};
+  }catch(e){
+    return {ok:false, error:e.message};
+  }finally{
+    rateLoading=false;
+    $("#rateSpin")?.classList.add("hidden");
+  }
+}
+
+/* =========================================================
+   SETTINGS
+   ========================================================= */
+function viewSettings(){
+  const c=$("#content");
+  const s=DB.settings||{};
+  const rec0=getUsers()[CURRENT]||{};
+  const updated = s.rateUpdated ? new Date(s.rateUpdated).toLocaleString() : "never";
+  c.innerHTML=`
+  <div class="panel">
+    <h3>Exchange Rate</h3>
+    <div class="ph-sub">Live USD ↔ THB conversion used across the app</div>
+    <div class="set-row">
+      <div class="sk">Current rate
+        <span class="muted">${s.rateLive?"Live from exchangerate-api.com":"Manual rate"} · updated ${updated}</span></div>
+      <div style="font-family:var(--serif);font-size:22px" class="gold">1 USD = ฿${RATE().toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+    </div>
+    <div class="set-row">
+      <div class="sk">Reverse rate <span class="muted">How many USD per 1 THB</span></div>
+      <div>1 THB = $${(1/RATE()).toLocaleString(undefined,{minimumFractionDigits:4,maximumFractionDigits:4})}</div>
+    </div>
+    <div class="set-row">
+      <div class="sk">Refresh <span class="muted">Fetch the latest market rate now</span></div>
+      <button class="btn-gold" id="refreshRateBtn">⟳ Refresh Live Rate</button>
+    </div>
+    <div class="set-row">
+      <div class="sk">Set manually <span class="muted">Use a fixed rate instead (THB per 1 USD)</span></div>
+      <div style="display:flex;gap:8px">
+        <input id="manualRate" type="number" step="0.0001" value="${RATE()}" style="width:120px;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:9px 11px;outline:none"/>
+        <button class="btn-ghost" id="manualRateBtn">Save</button>
+      </div>
+    </div>
+    <div class="ok-msg" id="rateMsg"></div>
+  </div>
+
+  <div class="panel">
+    <h3>Security</h3>
+    <div class="ph-sub">Signed in as <b class="gold">${esc(CURRENT)}</b></div>
+    <div class="field" style="margin-top:14px"><label>Current Password</label>
+      <input id="cpOld" type="password" placeholder="••••••••" style="max-width:320px;width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px 13px;outline:none"/></div>
+    <div class="field" style="margin-top:14px"><label>New Password</label>
+      <input id="cpNew" type="password" placeholder="••••••••" style="max-width:320px;width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px 13px;outline:none"/></div>
+    <div class="field" style="margin-top:14px"><label>Confirm New Password</label>
+      <input id="cpNew2" type="password" placeholder="••••••••" style="max-width:320px;width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px 13px;outline:none"/></div>
+    <button class="btn-gold" id="changePwBtn" style="margin-top:18px">Update Password</button>
+    <div class="ok-msg" id="pwMsg"></div>
+  </div>
+
+  <div class="panel">
+    <h3>Recovery</h3>
+    <div class="ph-sub">Used to reset your password if you forget it</div>
+    <div class="field" style="margin-top:14px"><label>Recovery Email or Phone</label>
+      <input id="rcoContact" placeholder="you@email.com / +66..." value="${esc(rec0.contact||"")}" style="max-width:340px;width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px 13px;outline:none"/></div>
+    <div class="field" style="margin-top:14px"><label>Security Question</label>
+      <select id="rcoQ" style="max-width:340px;width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px 13px;outline:none">
+        ${SEC_QS.map(q=>`<option ${rec0.secQ===q?"selected":""}>${q}</option>`).join("")}</select></div>
+    <div class="field" style="margin-top:14px"><label>Answer</label>
+      <input id="rcoA" placeholder="${rec0.secA?"•••••• (set — type to change)":"Your answer"}" style="max-width:340px;width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px 13px;outline:none"/></div>
+    <button class="btn-gold" id="saveRecBtn" style="margin-top:18px">Save Recovery Info</button>
+    <div class="ok-msg" id="recMsg"></div>
+    <div class="muted" style="font-size:11.5px;margin-top:12px">Note: a true one-time code by SMS or email needs an online server. In this on-device app, recovery uses your security question. If you later host the app online, the same screen can send a real OTP to the contact above.</div>
+  </div>`;
+
+  $("#refreshRateBtn").onclick=async()=>{
+    const btn=$("#refreshRateBtn"); btn.textContent="Refreshing…"; btn.disabled=true;
+    const r=await fetchRate();
+    btn.disabled=false; btn.textContent="⟳ Refresh Live Rate";
+    if(ROUTE==="settings") viewSettings();
+    const msg=$("#rateMsg");
+    if(msg){ if(r.ok){msg.className="ok-msg";msg.textContent=`Updated · 1 USD = ฿${r.thb.toFixed(2)}`;}
+      else {msg.className="err-msg";msg.textContent="Couldn't reach the rate service ("+r.error+"). Check your connection or set the rate manually.";} }
+  };
+  $("#manualRateBtn").onclick=()=>{
+    const v=parseFloat($("#manualRate").value);
+    if(!v||v<=0){ $("#rateMsg").className="err-msg"; $("#rateMsg").textContent="Enter a valid rate."; return; }
+    DB.settings.rate=v; DB.settings.rateLive=false; DB.settings.rateUpdated=Date.now();
+    persist(); updateRateChip(); viewSettings();
+  };
+  $("#changePwBtn").onclick=changePassword;
+  $("#saveRecBtn").onclick=async()=>{
+    const users=getUsers(), rec=users[CURRENT], msg=$("#recMsg");
+    rec.contact=$("#rcoContact").value.trim();
+    rec.secQ=$("#rcoQ").value;
+    const ans=$("#rcoA").value.trim();
+    if(ans){ rec.secA=await sha(rec.salt+"|q|"+ans.toLowerCase()); }
+    if(!rec.secA){ msg.className="err-msg"; msg.textContent="Please enter a security answer."; return; }
+    saveUsers(users);
+    msg.className="ok-msg"; msg.textContent="Recovery info saved.";
+    $("#rcoA").value="";
+  };
+}
+async function changePassword(){
+  const msg=$("#pwMsg");
+  const oldp=$("#cpOld").value, np=$("#cpNew").value, np2=$("#cpNew2").value;
+  const users=getUsers(), rec=users[CURRENT];
+  if(rec.hash!==await sha(rec.salt+oldp)){ msg.className="err-msg"; msg.textContent="Current password is incorrect."; return; }
+  if(np.length<4){ msg.className="err-msg"; msg.textContent="New password must be at least 4 characters."; return; }
+  if(np!==np2){ msg.className="err-msg"; msg.textContent="New passwords do not match."; return; }
+  rec.salt=uid(); rec.hash=await sha(rec.salt+np);
+  saveUsers(users);
+  msg.className="ok-msg"; msg.textContent="Password updated successfully.";
+  $("#cpOld").value=$("#cpNew").value=$("#cpNew2").value="";
+}
+
+/* =========================================================
+   SHARED UI
+   ========================================================= */
+function emptyBlock(title,sub){
+  return `<div class="empty"><div class="big">${esc(title)}</div>${esc(sub)}</div>`;
+}
+function openModal(inner, onSave){
+  const root=$("#modalRoot");
+  root.innerHTML=`<div class="modal-bg"><div class="modal">${inner}
+    <div class="modal-act"><button class="btn-ghost" id="mCancel">Cancel</button><button class="btn-gold" id="mSave">Save</button></div></div></div>`;
+  const close=()=>root.innerHTML="";
+  $("#mCancel").onclick=close;
+  root.querySelector(".modal-bg").addEventListener("mousedown",e=>{if(e.target.classList.contains("modal-bg"))close();});
+  $("#mSave").onclick=()=>{ const ok=onSave(); if(ok!==false) close(); };
+  const f=root.querySelector("input,select"); if(f) f.focus();
+}
+
+/* =========================================================
+   WIRING
+   ========================================================= */
+$$("#nav a").forEach(a=>a.onclick=()=>go(a.dataset.route));
+$("#logoutBtn").onclick=logout;
+$("#menuBtn").onclick=(e)=>{ e.stopPropagation(); $("#sidebar").classList.toggle("open"); };
+document.querySelector(".main").addEventListener("click",()=>$("#sidebar").classList.remove("open"));
+$("#activeAcct").onchange=e=>{ DB.activeWallet=e.target.value; persist(); go(ROUTE); };
+$$("#curToggle button").forEach(b=>b.onclick=()=>{ DISPLAY_CUR=b.dataset.cur; syncCurToggle(); go(ROUTE); });
+$("#rateChip").onclick=fetchRate;
+
+/* register service worker (only when hosted over http/https; ignored on file://) */
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+
+/* boot */
+renderAuth();
+
+/* splash: show the icon, then fade into the app */
+(function(){
+  const sp=$("#splash"); if(!sp) return;
+  setTimeout(()=>{ sp.classList.add("hide"); setTimeout(()=>sp.remove(),650); }, 1900);
+})();
+</script>
+</body>
+</html>
